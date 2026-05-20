@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UPLOAD FILE — Manajer Berkas</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0a0f;
+      --surface:  #13131a;
+      --border:   #1e1e2e;
+      --accent:   #7c5cfc;
+      --accent2:  #fc5c7c;
+      --text:     #e8e8f0;
+      --muted:    #6b6b88;
+      --success:  #4ade80;
+      --danger:   #f87171;
+      --warning:  #fbbf24;
+      --radius:   14px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* ── Background noise texture ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Gradient orbs ── */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -200px; left: -200px;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(124,92,252,.15) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .orb2 {
+      position: fixed;
+      bottom: -150px; right: -150px;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(252,92,124,.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 28px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .header-stat {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .header-stat strong { color: var(--accent); }
+
+    /* ── Main layout ── */
+    main {
+      position: relative;
+      z-index: 10;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    /* ── Drop zone ── */
+    .upload-section { margin-bottom: 52px; }
+
+    .section-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 56px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .25s ease;
+      background: var(--surface);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(124,92,252,.04), rgba(252,92,124,.04));
+      opacity: 0;
+      transition: opacity .3s;
+      pointer-events: none;
+    }
+
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 20px 60px rgba(124,92,252,.15);
+    }
+
+    #drop-zone:hover::before, #drop-zone.drag-over::before { opacity: 1; }
+
+    .drop-icon {
+      font-size: 52px;
+      margin-bottom: 16px;
+      display: block;
+      transition: transform .3s;
+    }
+
+    #drop-zone:hover .drop-icon { transform: translateY(-6px) scale(1.05); }
+
+    .drop-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .drop-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+
+    #file-input { display: none; }
+
+    .btn-browse {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      background: linear-gradient(135deg, var(--accent), #9b77ff);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-browse:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(124,92,252,.4);
+    }
+
+    /* ── Upload progress ── */
+    #upload-progress {
+      display: none;
+      margin-top: 20px;
+    }
+
+    .progress-bar-wrap {
+      background: var(--border);
+      border-radius: 999px;
+      height: 6px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 999px;
+      width: 0%;
+      transition: width .3s ease;
+      animation: shimmer 1.5s infinite;
+    }
+
+    @keyframes shimmer {
+      0%   { filter: brightness(1); }
+      50%  { filter: brightness(1.3); }
+      100% { filter: brightness(1); }
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    /* ── Toast ── */
+    #toast-container {
+      position: fixed;
+      bottom: 32px; right: 32px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      min-width: 280px;
+      animation: slideIn .3s ease;
+      border: 1px solid transparent;
+    }
+
+    .toast.success {
+      background: rgba(74,222,128,.12);
+      border-color: rgba(74,222,128,.3);
+      color: var(--success);
+    }
+
+    .toast.error {
+      background: rgba(248,113,113,.12);
+      border-color: rgba(248,113,113,.3);
+      color: var(--danger);
+    }
+
+    .toast.info {
+      background: rgba(124,92,252,.12);
+      border-color: rgba(124,92,252,.3);
+      color: var(--accent);
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(40px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ── File grid ── */
+    .files-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    #search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 16px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      width: 220px;
+      transition: border-color .2s;
+      outline: none;
+    }
+
+    #search-input::placeholder { color: var(--muted); }
+    #search-input:focus { border-color: var(--accent); }
+
+    #file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 72px 32px;
+      color: var(--muted);
+    }
+
+    .empty-state .empty-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+    .empty-state p { font-size: 15px; }
+
+    /* ── File card ── */
+    .file-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: all .25s ease;
+      animation: fadeUp .35s ease both;
+      cursor: default;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .file-card:hover {
+      border-color: rgba(124,92,252,.4);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0,0,0,.4);
+    }
+
+    .card-thumb {
+      height: 140px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .card-thumb img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transition: transform .4s ease;
+    }
+
+    .file-card:hover .card-thumb img { transform: scale(1.05); }
+
+    .file-icon {
+      font-size: 48px;
+      opacity: .7;
+    }
+
+    .card-type-badge {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(0,0,0,.6);
+      backdrop-filter: blur(6px);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+
+    .card-body {
+      padding: 14px 16px;
+    }
+
+    .card-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+
+    .card-meta {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-action {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 0;
+      border-radius: 8px;
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all .2s;
+      letter-spacing: 0.2px;
+    }
+
+    .btn-preview {
+      background: rgba(124,92,252,.15);
+      color: var(--accent);
+      border: 1px solid rgba(124,92,252,.25);
+    }
+
+    .btn-preview:hover {
+      background: rgba(124,92,252,.3);
+      transform: translateY(-1px);
+    }
+
+    .btn-download {
+      background: rgba(74,222,128,.12);
+      color: var(--success);
+      border: 1px solid rgba(74,222,128,.25);
+    }
+
+    .btn-download:hover {
+      background: rgba(74,222,128,.25);
+      transform: translateY(-1px);
+    }
+
+    .btn-delete {
+      background: rgba(248,113,113,.1);
+      color: var(--danger);
+      border: 1px solid rgba(248,113,113,.2);
+      flex: 0 0 auto;
+      width: 36px;
+    }
+
+    .btn-delete:hover {
+      background: rgba(248,113,113,.25);
+      transform: translateY(-1px);
+    }
+
+    /* ── Preview Modal ── */
+    #preview-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.85);
+      backdrop-filter: blur(12px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      animation: fadeIn .2s ease;
+    }
+
+    #preview-modal.open { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      max-width: 860px;
+      width: 100%;
+      max-height: 90vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      animation: scaleIn .25s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(.9); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      max-width: 600px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .modal-close {
+      width: 32px; height: 32px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: all .2s;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover { color: var(--danger); border-color: var(--danger); }
+
+    .modal-body {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      min-height: 300px;
+    }
+
+    .modal-body img {
+      max-width: 100%;
+      max-height: 65vh;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+
+    .modal-body iframe,
+    .modal-body embed {
+      width: 100%;
+      height: 65vh;
+      border: none;
+      border-radius: 10px;
+    }
+
+    .modal-body video,
+    .modal-body audio {
+      max-width: 100%;
+      border-radius: 10px;
+    }
+
+    .modal-body audio { width: 100%; }
+
+    .modal-body .no-preview {
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .no-preview-icon { font-size: 64px; margin-bottom: 16px; display: block; }
+    .no-preview p { font-size: 15px; margin-bottom: 20px; }
+
+    .modal-footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-modal {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all .2s;
+    }
+
+    .btn-modal-dl {
+      background: linear-gradient(135deg, var(--success), #22c55e);
+      color: #000;
+    }
+
+    .btn-modal-dl:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(74,222,128,.3); }
+
+    .btn-modal-close {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-modal-close:hover { border-color: var(--muted); color: var(--text); }
+
+    /* ── Confirm dialog ── */
+    #confirm-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #confirm-modal.open { display: flex; }
+
+    .confirm-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      animation: scaleIn .2s ease;
+    }
+
+    .confirm-box .confirm-icon { font-size: 40px; margin-bottom: 12px; display: block; }
+    .confirm-box h3 { font-size: 18px; margin-bottom: 8px; }
+    .confirm-box p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+    .confirm-actions { display: flex; gap: 10px; justify-content: center; }
+
+    .btn-confirm-cancel {
+      padding: 10px 24px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .btn-confirm-cancel:hover { border-color: var(--muted); color: var(--text); }
+
+    .btn-confirm-delete {
+      padding: 10px 24px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      border: none;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .btn-confirm-delete:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(239,68,68,.35); }
+
+    /* ── Loading skeleton ── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface) 25%, var(--border) 50%, var(--surface) 75%);
+      background-size: 200% 100%;
+      animation: skeleton-shimmer 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    @keyframes skeleton-shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 20px; }
+      main { padding: 32px 16px; }
+      #file-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+<div class="orb2"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📁</div>
+    <div class="logo-text">File<span>Vault</span></div>
+  </div>
+  <div class="header-stat" id="storage-stat">Memuat…</div>
+</header>
+
+<main>
+  <!-- Upload area -->
+  <section class="upload-section">
+    <div class="section-label">✦ Unggah Berkas</div>
+    <div id="drop-zone">
+      <span class="drop-icon">☁️</span>
+      <div class="drop-title">Seret & letakkan berkas di sini</div>
+      <div class="drop-sub">atau klik tombol di bawah untuk memilih dari perangkat</div>
+      <input type="file" id="file-input" multiple />
+      <button type="button" class="btn-browse"
+        onclick="document.getElementById('file-input').click()">
+            ⊕ Pilih Berkas  
+      </button>
+      <div id="upload-progress">
+        <div class="progress-info">
+          <span id="progress-name">Mengunggah…</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- File list -->
+  <section>
+    <div class="files-header">
+      <div class="section-label" style="flex:1;margin-bottom:0">✦ Berkas Tersimpan</div>
+      <input id="search-input" type="search" placeholder="🔍 Cari berkas…" oninput="filterCards(this.value)" />
+    </div>
+    <div id="file-grid">
+      <div class="empty-state">
+        <span class="skeleton" style="width:60px;height:60px;border-radius:50%;margin:0 auto 16px;display:block;"></span>
+        <p style="color:var(--muted)">Memuat berkas…</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Preview Modal -->
+<div id="preview-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">—</div>
+      <button class="modal-close" onclick="closePreview()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-modal btn-modal-close" onclick="closePreview()">Tutup</button>
+      <a id="modal-dl-btn" class="btn-modal btn-modal-dl" download>⬇ Unduh</a>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div id="confirm-modal">
+  <div class="confirm-box">
+    <span class="confirm-icon">🗑️</span>
+    <h3>Hapus Berkas?</h3>
+    <p id="confirm-filename">Tindakan ini tidak dapat diurungkan.</p>
+    <div class="confirm-actions">
+      <button class="btn-confirm-cancel" onclick="closeConfirm()">Batal</button>
+      <button class="btn-confirm-delete" id="confirm-delete-btn">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast-container"></div>
+
+<script>
+  // ── Config ──
+  const UPLOAD_PHP  = 'upload.php';
+  const FILES_PHP   = 'files.php';
+  const DELETE_PHP  = 'delete.php';
+
+  // ── Helpers ──
+  function toast(msg, type = 'info') {
+    const icons = { success: '✔', error: '✖', info: '◆' };
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function formatSize(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024, sizes = ['B','KB','MB','GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+  }
+
+  function ext(filename) {
+    return filename.split('.').pop().toLowerCase();
+  }
+
+  function fileIcon(filename) {
+    const e = ext(filename);
+    if (['jpg','jpeg','png','gif','webp','svg','bmp'].includes(e)) return '🖼️';
+    if (['mp4','webm','mov','avi','mkv'].includes(e))             return '🎬';
+    if (['mp3','wav','ogg','flac','aac'].includes(e))             return '🎵';
+    if (e === 'pdf')                                              return '📄';
+    if (['doc','docx'].includes(e))                               return '📝';
+    if (['xls','xlsx','csv'].includes(e))                         return '📊';
+    if (['ppt','pptx'].includes(e))                               return '📽️';
+    if (['zip','rar','7z','tar','gz'].includes(e))                return '🗜️';
+    if (['php','js','py','html','css','json','sql','ts'].includes(e)) return '💻';
+    return '📁';
+  }
+
+  function isImage(filename) {
+    return ['jpg','jpeg','png','gif','webp','svg','bmp'].includes(ext(filename));
+  }
+
+  function isVideo(filename) {
+    return ['mp4','webm','mov'].includes(ext(filename));
+  }
+
+  function isAudio(filename) {
+    return ['mp3','wav','ogg','flac','aac'].includes(ext(filename));
+  }
+
+  function isPDF(filename) {
+    return ext(filename) === 'pdf';
+  }
+
+  // ── Load file list ──
+  async function loadFiles() {
+    try {
+      const res  = await fetch(FILES_PHP);
+      const data = await res.json();
+      renderGrid(data.files || []);
+      updateStat(data.files || []);
+    } catch {
+      document.getElementById('file-grid').innerHTML = `
+        <div class="empty-state">
+          <span class="empty-icon">⚠️</span>
+          <p>Gagal memuat berkas.<br><small style="color:var(--muted)">Pastikan files.php tersedia.</small></p>
+        </div>`;
+    }
+  }
+
+  function updateStat(files) {
+    const total = files.reduce((s, f) => s + (f.size || 0), 0);
+    document.getElementById('storage-stat').innerHTML =
+      `<strong>${files.length}</strong> berkas · ${formatSize(total)}`;
+  }
+
+  let allCards = [];
+
+  function renderGrid(files) {
+    const grid = document.getElementById('file-grid');
+    if (!files.length) {
+      grid.innerHTML = `<div class="empty-state"><span class="empty-icon">🗃️</span><p>Belum ada berkas yang diunggah.</p></div>`;
+      allCards = [];
+      return;
+    }
+
+    grid.innerHTML = '';
+    allCards = [];
+    files.forEach((f, i) => {
+      const card = createCard(f, i);
+      grid.appendChild(card);
+      allCards.push({ el: card, name: f.name.toLowerCase() });
+    });
+  }
+
+  function createCard(file, idx) {
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.style.animationDelay = `${idx * 60}ms`;
+
+    const thumbHtml = isImage(file.name)
+      ? `<img src="uploads/${encodeURIComponent(file.name)}" alt="${file.name}" loading="lazy" />`
+      : `<span class="file-icon">${fileIcon(file.name)}</span>`;
+
+    const date = file.modified
+      ? new Date(file.modified * 1000).toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' })
+      : '—';
+
+    card.innerHTML = `
+      <div class="card-thumb">
+        ${thumbHtml}
+        <span class="card-type-badge">${ext(file.name)}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-name" title="${file.name}">${file.name}</div>
+        <div class="card-meta">${formatSize(file.size)} · ${date}</div>
+        <div class="card-actions">
+          <button class="btn-action btn-preview"  onclick="openPreview('${file.name}')">👁 Preview</button>
+          <button class="btn-action btn-download" onclick="downloadFile('${file.name}')">⬇ Unduh</button>
+          <button class="btn-action btn-delete"   onclick="askDelete('${file.name}')">🗑</button>
+        </div>
+      </div>`;
+    return card;
+  }
+
+  // ── Search ──
+  function filterCards(q) {
+    q = q.toLowerCase();
+    allCards.forEach(({ el, name }) => {
+      el.style.display = name.includes(q) ? '' : 'none';
+    });
+  }
+
+  // ── Upload ──
+  const dropZone  = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    [...e.dataTransfer.files].forEach(uploadFile);
+  });
+  fileInput.addEventListener('change', () => {
+    [...fileInput.files].forEach(uploadFile);
+    fileInput.value = '';
+  });
+
+  async function uploadFile(file) {
+    const fd = new FormData();
+    fd.append('fileToUpload', file);
+
+    const prog   = document.getElementById('upload-progress');
+    const fill   = document.getElementById('progress-fill');
+    const pctEl  = document.getElementById('progress-pct');
+    const nameEl = document.getElementById('progress-name');
+
+    prog.style.display = 'block';
+    nameEl.textContent = file.name;
+
+    return new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.upload.onprogress = e => {
+        const pct = Math.round(e.loaded / e.total * 100);
+        fill.style.width  = pct + '%';
+        pctEl.textContent = pct + '%';
+      };
+      xhr.onload = () => {
+        prog.style.display = 'none';
+        fill.style.width   = '0%';
+        try {
+          const r = JSON.parse(xhr.responseText);
+          if (r.success) { toast(`✔ ${file.name} berhasil diunggah`, 'success'); loadFiles(); }
+          else           { toast(r.message || 'Gagal mengunggah', 'error'); }
+        } catch { toast('Respons server tidak valid', 'error'); }
+        resolve();
+      };
+      xhr.onerror = () => { prog.style.display = 'none'; toast('Kesalahan jaringan', 'error'); resolve(); };
+      xhr.open('POST', UPLOAD_PHP);
+      xhr.send(fd);
+    });
+  }
+
+  // ── Preview ──
+  function openPreview(filename) {
+    const modal = document.getElementById('preview-modal');
+    const body  = document.getElementById('modal-body');
+    const title = document.getElementById('modal-title');
+    const dlBtn = document.getElementById('modal-dl-btn');
+    const url   = `uploads/${encodeURIComponent(filename)}`;
+
+    title.textContent = filename;
+    dlBtn.href        = url;
+    dlBtn.download    = filename;
+    body.innerHTML    = '';
+
+    if (isImage(filename)) {
+      body.innerHTML = `<img src="${url}" alt="${filename}" />`;
+    } else if (isVideo(filename)) {
+      body.innerHTML = `<video controls autoplay><source src="${url}"><p>Browser tidak mendukung video ini.</p></video>`;
+    } else if (isAudio(filename)) {
+      body.innerHTML = `<audio controls autoplay><source src="${url}"><p>Browser tidak mendukung audio ini.</p></audio>`;
+    } else if (isPDF(filename)) {
+      body.innerHTML = `<iframe src="${url}"></iframe>`;
+    } else {
+      body.innerHTML = `
+        <div class="no-preview">
+          <span class="no-preview-icon">${fileIcon(filename)}</span>
+          <p>Tidak dapat menampilkan pratinjau untuk tipe berkas ini.</p>
+          <a href="${url}" download="${filename}" class="btn-modal btn-modal-dl" style="display:inline-flex">⬇ Unduh untuk membuka</a>
+        </div>`;
+    }
+
+    modal.classList.add('open');
+  }
+
+  function closePreview() {
+    const modal = document.getElementById('preview-modal');
+    const body  = document.getElementById('modal-body');
+    modal.classList.remove('open');
+    body.innerHTML = ''; // stop video/audio
+  }
+
+  document.getElementById('preview-modal').addEventListener('click', function(e) {
+    if (e.target === this) closePreview();
+  });
+
+  // ── Download ──
+  function downloadFile(filename) {
+    const a = document.createElement('a');
+    a.href     = `uploads/${encodeURIComponent(filename)}`;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast(`⬇ Mengunduh ${filename}`, 'info');
+  }
+
+  // ── Delete ──
+  let pendingDelete = null;
+
+  function askDelete(filename) {
+    pendingDelete = filename;
+    document.getElementById('confirm-filename').textContent = `Hapus "${filename}"? Tindakan ini tidak dapat diurungkan.`;
+    document.getElementById('confirm-modal').classList.add('open');
+  }
+
+  function closeConfirm() {
+    pendingDelete = null;
+    document.getElementById('confirm-modal').classList.remove('open');
+  }
+
+  document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+    if (!pendingDelete) return;
+    const filename = pendingDelete;
+    closeConfirm();
+
+    try {
+      const fd = new FormData();
+      fd.append('filename', filename);
+      const res  = await fetch(DELETE_PHP, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success) {
+        toast(`🗑 ${filename} dihapus`, 'success');
+        loadFiles();
+      } else {
+        toast(data.message || 'Gagal menghapus', 'error');
+      }
+    } catch {
+      toast('Kesalahan jaringan', 'error');
+    }
+  });
+
+  // ── Init ──
+  loadFiles();
+</script>
+</body>
+</html>
